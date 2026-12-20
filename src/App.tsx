@@ -350,6 +350,9 @@ export function App() {
 
   return (
     <div className="page-shell">
+      <a href="#workspace" className="skip-link">
+        Skip to workspace
+      </a>
       <SiteHeader onReplayIntro={handleReplayIntro} />
 
       <main>

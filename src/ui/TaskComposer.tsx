@@ -181,7 +181,9 @@ export function TaskComposer({
             <span>Simulate failure (demo)</span>
           </label>
         ) : (
-          <span className="field-label">Max 3 subtasks · 4,000 chars · approval required for external actions</span>
+          <span className="field-label">
+            Max 3 subtasks, 4,000-character limit, approval required for external actions
+          </span>
         )}
 
         <button type="submit" className="composer-submit-btn" disabled={!canSubmit}>

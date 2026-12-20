@@ -1,8 +1,8 @@
 # Jellico Progress Tracker
 
 ## Summary
-- **Current Status**: Phases 1–5 complete and verified; **Phase 6 (`in_progress`)**; Phase 7 (`pending`).
-- **Active Blockers**: Live external Gemini API calls require the user to set `GEMINI_API_KEY` in a local `.env` file (not committed). No keys are hardcoded or fabricated.
+- **Current Status**: **Phases 1–7 complete and verified** (Git checkpoints committed for baseline, Phase 6, and Phase 7).
+- **Active Blockers**: Live external Gemini API calls require the user to set `GEMINI_API_KEY` in a local `.env` file (never committed). Outbound external actions (email, Slack, CMS, GitHub) require separate provider integrations and credentials.
 
 ---
 
@@ -48,5 +48,13 @@
 - **Screenshots**: `phase6-desktop-live-setup.png`, `phase6-desktop-controls.png`, `phase6-mobile-workspace.png`, `phase6_review.md`.
 - **Remaining Blockers**: Live external Gemini responses require the user to add `GEMINI_API_KEY` to `.env` and restart `npm run dev:server`. Outbound external action execution (email/Slack/CMS/GitHub) requires separate provider integrations and credentials.
 
-### Phase 7 — Final Polish (`in_progress`)
-- **Planned**: Vite chunk splitting, lazy WebGL `<Canvas>` mounting (`1` context at initial load), skip-link & a11y audit, static+API local production check (`JELLICO_SERVE_STATIC=true`), full desktop/mobile regression pass, final Git checkpoint.
+### Phase 7 — Final Polish ✅
+- **Implemented**:
+  - Vite 8 Rolldown code splitting (`vite.config.ts`): `index-*.js` (`110.14 kB` / `32.35 kB` gzip), `vendor-gsap-*.js` (`113.27 kB`), `vendor-react-*.js` (`217.84 kB`), `vendor-three-*.js` (`972.38 kB`).
+  - Lazy WebGL `<Canvas>` mounting (`StorySection.tsx`, `WorkspaceSection.tsx`, `rootMargin: '0px', threshold: 0.01`): only `1` WebGL context mounts at initial load (`1 → 2 → 3` on scroll).
+  - Keyboard-accessible `Skip to workspace` skip link (`App.tsx`, `index.css`), clean copy polish in `TaskComposer.tsx`, and verified `JELLICO_SERVE_STATIC=true` production static + API serving (`/` `200`, `/api/health` `200` on temporary port `8789`).
+- **Files Changed**: `vite.config.ts`, `src/ui/StorySection.tsx`, `src/ui/WorkspaceSection.tsx`, `src/ui/TaskComposer.tsx`, `src/App.tsx`, `src/index.css`, `JELLICO_PROGRESS.md`.
+- **Tests & Build Results**: `npm run typecheck` (`0` errors), `npm run typecheck:server` (`0` errors), `npm test` (`9/9` passed, `723ms`), `npm run build` (exit `0`, `1.22s`), `JELLICO_SERVE_STATIC=true` (`200` HTML + `200` JSON), Chrome CDP `ALL_PHASE7_CHECKS_PASSED` (`INITIAL_CANVAS_COUNT: 1 → 2 → 3`, `WEBGL_ERROR_CODE: 0`, `CONSOLE_ERRORS: 0`, `PAGE_ERRORS: 0`, desktop `1265/1280`, mobile `390/390`, `prefers-reduced-motion: reduce` verified).
+- **Screenshots**: `phase7-desktop-hero.png`, `phase7-desktop-story.png`, `phase7-desktop-workspace.png`, `phase7-mobile-final.png`, `phase7_review.md`.
+- **Remaining Issues / Blockers**: Live external Gemini API calls require the user to add `GEMINI_API_KEY` to `.env` and restart `npm run dev:server`. Outbound external action execution requires separate provider credentials.
+- **Git Checkpoints**: `0892263` (Phases 1–5 baseline), `6a12932` (Phase 6), plus final Phase 7 checkpoint commit.

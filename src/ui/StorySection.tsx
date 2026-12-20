@@ -20,16 +20,29 @@ export function StorySection({ onTryInPlayground }: StorySectionProps) {
   const stepRefs = useRef<Array<HTMLLIElement | null>>([]);
   const [activeStep, setActiveStep] = useState<number>(0);
   const [isInView, setIsInView] = useState<boolean>(false);
+  const [hasEnteredView, setHasEnteredView] = useState<boolean>(false);
 
-  // Pause story WebGL rendering when off-screen for smooth integrated GPU performance.
+  // Lazy-mount the Story WebGL canvas near viewport, and pause off-screen frames.
   useEffect(() => {
     const node = sectionRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
+      setHasEnteredView(true);
       setIsInView(true);
       return;
     }
 
-    const observer = new IntersectionObserver(
+    const mountObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setHasEnteredView(true);
+          mountObserver.disconnect();
+        }
+      },
+      { rootMargin: '0px', threshold: 0.01 }
+    );
+    mountObserver.observe(node);
+
+    const frameObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (entry) {
@@ -38,10 +51,11 @@ export function StorySection({ onTryInPlayground }: StorySectionProps) {
       },
       { rootMargin: '0px', threshold: 0.05 }
     );
-    observer.observe(node);
+    frameObserver.observe(node);
 
     return () => {
-      observer.disconnect();
+      mountObserver.disconnect();
+      frameObserver.disconnect();
     };
   }, []);
 
@@ -147,7 +161,13 @@ export function StorySection({ onTryInPlayground }: StorySectionProps) {
           <div className="story-stage-column">
             <div className="story-stage-sticky">
               <div className="story-canvas-frame">
-                <StoryScene activeStep={activeStep} isInView={isInView} />
+                {hasEnteredView ? (
+                  <StoryScene activeStep={activeStep} isInView={isInView} />
+                ) : (
+                  <div className="canvas-placeholder" aria-hidden="true">
+                    Loading 3D story stage...
+                  </div>
+                )}
                 <div className="story-stage-caption" aria-live="polite">
                   {currentStory?.stageLabel}
                 </div>
