@@ -19,6 +19,8 @@ import type {
   TaskStatus,
   WorkflowTask,
 } from '../workflow/taskTypes';
+import { getAgentTheme } from '../theme/agentThemes';
+import { AmbientJellyDroplets } from './JellyBubbleEffects';
 import { JellyCharacter } from './JellyCharacter';
 import { JellyEyes } from './JellyEyes';
 import { StudioEnvironment } from './StudioEnvironment';
@@ -402,10 +404,29 @@ function WorkspaceSceneContent({
     };
   }, [selectedAgentId, activeTask, taskCount, agentStates, poses]);
 
+  const stageTheme = getAgentTheme(selectedAgentId);
+
   return (
     <>
       <WorkspaceCameraRig isTeamView={poses.isTeamView} compact={compact} />
-      <StudioEnvironment showCenterShadow={false} showBackdropWordmark={false} />
+      <StudioEnvironment
+        backgroundColor={stageTheme.bgHex}
+        floatingAir
+        showCenterShadow={false}
+        showBackdropWordmark
+        backdropText={poses.isTeamView ? 'Teamwork' : stageTheme.wordmark}
+        backdropColor="#fffdf8"
+        backdropYOffset={compact ? 1.14 : 1.06}
+        backdropWidthScale={compact ? 1.12 : 1.08}
+        opaqueWordmark
+        isPortrait={compact}
+      />
+      <AmbientJellyDroplets
+        center={[0, 1.0, 0]}
+        color={stageTheme.dropletHex}
+        attenuationColor={stageTheme.dropletAttenuationHex}
+        radius={compact ? 0.85 : 1.04}
+      />
       <WorkspaceActor
         slotId="left"
         pose={poses.left}

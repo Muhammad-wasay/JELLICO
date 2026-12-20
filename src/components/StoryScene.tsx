@@ -12,9 +12,15 @@ import {
   triggerMergeAbsorb,
   type JellyMotionState,
 } from '../animations/jellyMotion';
+import {
+  AmbientJellyDroplets,
+  SplitBubbleBurst,
+  type SplitBurstEvent,
+} from './JellyBubbleEffects';
 import { JellyCharacter } from './JellyCharacter';
 import { JellyEyes } from './JellyEyes';
 import { StudioEnvironment } from './StudioEnvironment';
+import { SPLIT_STUDIO_THEME } from '../theme/agentThemes';
 
 export interface StorySceneProps {
   readonly activeStep: number;
@@ -28,70 +34,64 @@ interface ActorPose {
   readonly visible: boolean;
 }
 
-interface StepPoseMap {
+interface StoryPoseSet {
   readonly center: ActorPose;
-  readonly left: ActorPose;
-  readonly right: ActorPose;
+  readonly satA: ActorPose;
+  readonly satB: ActorPose;
+  readonly satC: ActorPose;
+  readonly satD: ActorPose;
 }
 
-function getStepPoses(step: number, compact: boolean): StepPoseMap {
-  switch (step) {
-    case 0:
-      return {
-        center: { roleId: 'main-assistant', position: [0, 0.12, 0], scale: 1.04, visible: true },
-        left: { roleId: 'research', position: [0, 0.14, 0], scale: 0.001, visible: false },
-        right: { roleId: 'analytics', position: [0, 0.14, 0], scale: 0.001, visible: false },
-      };
-    case 1:
-      return {
-        center: { roleId: 'research', position: [0, 0.12, 0], scale: 1.04, visible: true },
-        left: { roleId: 'research', position: [0, 0.14, 0], scale: 0.001, visible: false },
-        right: { roleId: 'research', position: [0, 0.14, 0], scale: 0.001, visible: false },
-      };
-    case 2:
-      return {
-        center: {
-          roleId: 'research',
-          position: compact ? [0, 0.62, -0.05] : [0, 0.12, 0],
-          scale: 0.86,
-          visible: true,
-        },
-        left: {
-          roleId: 'research',
-          position: compact ? [-1.24, 0.08, 0.16] : [-1.78, 0.12, 0.14],
-          scale: 0.66,
-          visible: true,
-        },
-        right: {
-          roleId: 'research',
-          position: compact ? [1.24, 0.08, 0.16] : [1.78, 0.12, 0.14],
-          scale: 0.66,
-          visible: true,
-        },
-      };
-    case 3:
-      return {
-        center: { roleId: 'coding', position: [0, 0.04, 0.34], scale: 0.78, visible: true },
-        left: {
-          roleId: 'research',
-          position: compact ? [-1.32, 0.44, 0.06] : [-1.92, 0.48, 0.05],
-          scale: 0.72,
-          visible: true,
-        },
-        right: {
-          roleId: 'analytics',
-          position: compact ? [1.32, 0.44, 0.06] : [1.92, 0.48, 0.05],
-          scale: 0.72,
-          visible: true,
-        },
-      };
-    default:
-      return {
-        center: { roleId: 'main-assistant', position: [0, 0.14, 0], scale: 1.08, visible: true },
-        left: { roleId: 'research', position: [0, 0.2, 0], scale: 0.001, visible: false },
-        right: { roleId: 'analytics', position: [0, 0.2, 0], scale: 0.001, visible: false },
-      };
+function getSplitStoryPoses(step: number, compact: boolean): StoryPoseSet {
+  if (step === 1) {
+    // Beat 2: 4 specialists floating outward in air around the center companion.
+    return {
+      center: {
+        roleId: 'main-assistant',
+        position: [0, 0.24, -0.15],
+        scale: compact ? 0.62 : 0.72,
+        visible: true,
+      },
+      satA: {
+        roleId: 'research',
+        position: compact ? [-1.32, 0.92, 0.15] : [-2.28, 0.95, 0.18],
+        scale: compact ? 0.56 : 0.68,
+        visible: true,
+      },
+      satB: {
+        roleId: 'coding',
+        position: compact ? [1.32, 0.92, 0.15] : [2.28, 0.95, 0.18],
+        scale: compact ? 0.56 : 0.68,
+        visible: true,
+      },
+      satC: {
+        roleId: 'design',
+        position: compact ? [-0.95, -0.22, 0.35] : [-1.42, -0.28, 0.42],
+        scale: compact ? 0.54 : 0.64,
+        visible: true,
+      },
+      satD: {
+        roleId: 'writing',
+        position: compact ? [0.95, -0.22, 0.35] : [1.42, -0.28, 0.42],
+        scale: compact ? 0.54 : 0.64,
+        visible: true,
+      },
+    };
   }
+
+  // Beat 1 ("Give him the whole job.") and Beat 3 ("They melt back into one.")
+  return {
+    center: {
+      roleId: 'main-assistant',
+      position: [0, 0.14, 0],
+      scale: step === 2 ? (compact ? 1.0 : 1.12) : compact ? 0.94 : 1.06,
+      visible: true,
+    },
+    satA: { roleId: 'research', position: [0, 0.22, 0], scale: 0.001, visible: false },
+    satB: { roleId: 'coding', position: [0, 0.22, 0], scale: 0.001, visible: false },
+    satC: { roleId: 'design', position: [0, 0.22, 0], scale: 0.001, visible: false },
+    satD: { roleId: 'writing', position: [0, 0.22, 0], scale: 0.001, visible: false },
+  };
 }
 
 interface StoryActorProps {
@@ -148,7 +148,6 @@ function StoryActor({
     };
   }, [targetDef, phaseOffset]);
 
-  // Smoothly move and scale the persistent slot across storytelling beats.
   useEffect(() => {
     const t = transformRef.current;
     const nextScale = pose.visible ? pose.scale : 0.001;
@@ -167,17 +166,15 @@ function StoryActor({
       y: pose.position[1],
       z: pose.position[2],
       scale: nextScale,
-      duration: pose.visible ? 0.72 : 0.44,
-      ease: pose.visible ? 'power3.out' : 'power2.in',
+      duration: pose.visible ? 0.78 : 0.46,
+      ease: pose.visible ? 'elastic.out(0.86, 0.56)' : 'power2.in',
     });
   }, [pose.position, pose.scale, pose.visible]);
 
-  // Coalesced role morph when the actor changes role.
   useEffect(() => {
     if (pose.roleId === renderedRoleId) {
       return;
     }
-    // Swap silently while hidden inside the center actor to avoid unnecessary squish.
     if (transformRef.current.scale < 0.05) {
       setRenderedRoleId(pose.roleId);
       return;
@@ -185,7 +182,6 @@ function StoryActor({
     if (isMorphingRef.current && !swappedRef.current) {
       return;
     }
-
     morphTlRef.current?.kill();
     isMorphingRef.current = true;
     swappedRef.current = false;
@@ -256,17 +252,18 @@ function StoryActor({
   );
 }
 
-interface StoryCameraRigProps {
+function StoryCameraRig({
+  activeStep,
+  compact,
+}: {
   readonly activeStep: number;
   readonly compact: boolean;
-}
-
-function StoryCameraRig({ activeStep, compact }: StoryCameraRigProps) {
+}) {
   const { camera, size } = useThree();
   const targetRef = useRef<{ z: number; y: number; lookY: number }>({
-    z: 5.4,
-    y: 1.24,
-    lookY: 0.78,
+    z: 6.4,
+    y: 1.25,
+    lookY: 0.9,
   });
 
   useEffect(() => {
@@ -274,12 +271,12 @@ function StoryCameraRig({ activeStep, compact }: StoryCameraRigProps) {
       return;
     }
     const aspect = size.width / Math.max(size.height, 1);
-    const isTeam = activeStep === 2 || activeStep === 3;
+    const isTeam = activeStep === 1;
     const goalZ = isTeam
-      ? THREE.MathUtils.clamp((compact ? 9.8 : 9.0) / Math.max(aspect, 0.9), compact ? 7.8 : 7.0, 9.6)
-      : THREE.MathUtils.clamp(6.8 / Math.max(aspect, 0.95), 5.2, 6.4);
-    const goalY = isTeam ? (compact ? 1.56 : 1.38) : 1.24;
-    const goalLookY = isTeam ? (compact ? 0.94 : 0.84) : 0.78;
+      ? THREE.MathUtils.clamp((compact ? 10.6 : 11.4) / Math.max(aspect, 0.85), compact ? 8.2 : 7.8, 11.2)
+      : THREE.MathUtils.clamp(7.6 / Math.max(aspect, 0.95), 5.8, 7.2);
+    const goalY = isTeam ? (compact ? 1.48 : 1.35) : 1.24;
+    const goalLookY = isTeam ? (compact ? 0.86 : 0.92) : 0.9;
 
     gsap.killTweensOf(targetRef.current);
     if (prefersReducedMotion()) {
@@ -316,23 +313,38 @@ function StorySceneContent({ activeStep }: { readonly activeStep: number }) {
   const { size } = useThree();
   const geometryCache = useAgentGeometryCache();
   const [absorbToken, setAbsorbToken] = useState<number>(0);
+  const [burstEvent, setBurstEvent] = useState<SplitBurstEvent | null>(null);
+  const burstIdRef = useRef<number>(1);
   const prevStepRef = useRef<number>(activeStep);
 
-  const compact = size.width < 520;
-  const poses = getStepPoses(activeStep, compact);
+  const compact = size.width < 600;
+  const poses = getSplitStoryPoses(activeStep, compact);
 
   useEffect(() => {
-    if (activeStep === 4 && prevStepRef.current !== 4) {
+    const prev = prevStepRef.current;
+    prevStepRef.current = activeStep;
+    if (activeStep === 1 && prev !== 1) {
+      const id = burstIdRef.current;
+      burstIdRef.current += 1;
+      setBurstEvent({
+        id,
+        origin: [0, 0.92, 0],
+        target: [compact ? 1.32 : 2.1, 1.32, 0.16],
+        color: SPLIT_STUDIO_THEME.dropletHex,
+        attenuationColor: SPLIT_STUDIO_THEME.dropletAttenuationHex,
+      });
+    } else if (activeStep === 2 && prev !== 2) {
       setAbsorbToken((n) => n + 1);
     }
-    prevStepRef.current = activeStep;
-  }, [activeStep]);
+  }, [activeStep, compact]);
 
   useEffect(() => {
     const visibleAgents: AgentId[] = [];
-    if (poses.left.visible) visibleAgents.push(poses.left.roleId);
     if (poses.center.visible) visibleAgents.push(poses.center.roleId);
-    if (poses.right.visible) visibleAgents.push(poses.right.roleId);
+    if (poses.satA.visible) visibleAgents.push(poses.satA.roleId);
+    if (poses.satB.visible) visibleAgents.push(poses.satB.roleId);
+    if (poses.satC.visible) visibleAgents.push(poses.satC.roleId);
+    if (poses.satD.visible) visibleAgents.push(poses.satD.roleId);
 
     window.__JELLICO_STORY_DEBUG__ = () => ({
       activeStep,
@@ -344,16 +356,35 @@ function StorySceneContent({ activeStep }: { readonly activeStep: number }) {
     };
   }, [activeStep, poses]);
 
+  const wordmark = activeStep === 2 ? 'Done!' : activeStep === 1 ? 'Teamwork' : 'Split';
+
   return (
     <>
       <StoryCameraRig activeStep={activeStep} compact={compact} />
-      <StudioEnvironment showCenterShadow={false} showBackdropWordmark={false} />
-      <StoryActor
-        id="left"
-        pose={poses.left}
-        geometryCache={geometryCache}
-        phaseOffset={0.18}
+      <StudioEnvironment
+        backgroundColor={SPLIT_STUDIO_THEME.bgHex}
+        floatingAir
+        showCenterShadow={false}
+        showBackdropWordmark
+        backdropText={wordmark}
+        backdropColor="#fffdf8"
+        backdropYOffset={compact ? 1.18 : 1.08}
+        backdropWidthScale={compact ? 1.12 : 1.06}
+        opaqueWordmark
+        isPortrait={compact}
       />
+
+      <AmbientJellyDroplets
+        center={[0, 1.02, -0.1]}
+        color={SPLIT_STUDIO_THEME.dropletHex}
+        attenuationColor={SPLIT_STUDIO_THEME.dropletAttenuationHex}
+        radius={compact ? 0.95 : 1.38}
+      />
+
+      <SplitBubbleBurst event={burstEvent} />
+
+      <StoryActor id="satA" pose={poses.satA} geometryCache={geometryCache} phaseOffset={0.12} />
+      <StoryActor id="satB" pose={poses.satB} geometryCache={geometryCache} phaseOffset={0.38} />
       <StoryActor
         id="center"
         pose={poses.center}
@@ -361,19 +392,15 @@ function StorySceneContent({ activeStep }: { readonly activeStep: number }) {
         phaseOffset={0}
         absorbToken={absorbToken}
       />
-      <StoryActor
-        id="right"
-        pose={poses.right}
-        geometryCache={geometryCache}
-        phaseOffset={0.62}
-      />
+      <StoryActor id="satC" pose={poses.satC} geometryCache={geometryCache} phaseOffset={0.62} />
+      <StoryActor id="satD" pose={poses.satD} geometryCache={geometryCache} phaseOffset={0.84} />
     </>
   );
 }
 
 /**
- * Scroll- and stepper-driven 3D storytelling stage reusing the exact Phase 3
- * jelly geometry cache, crystal-clear materials, and pastel studio lighting.
+ * Ice-blue floating sky storytelling stage showing Jellico splitting into
+ * 4 glossy crystal specialists and melting back into one unified companion.
  */
 export function StoryScene({ activeStep, isInView }: StorySceneProps) {
   return (
@@ -381,7 +408,7 @@ export function StoryScene({ activeStep, isInView }: StorySceneProps) {
       className="story-canvas"
       frameloop={isInView ? 'always' : 'never'}
       dpr={[1, 2]}
-      camera={{ position: [0, 1.24, 5.4], fov: 32, near: 0.1, far: 60 }}
+      camera={{ position: [0, 1.24, 6.4], fov: 32, near: 0.1, far: 60 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
@@ -392,7 +419,7 @@ export function StoryScene({ activeStep, isInView }: StorySceneProps) {
         gl.transmissionResolutionScale = 0.8;
       }}
       role="img"
-      aria-label={`Jellico story step ${activeStep + 1} of 5`}
+      aria-label={`Jellico splitting story step ${activeStep + 1} of 3`}
     >
       <StorySceneContent activeStep={activeStep} />
     </Canvas>

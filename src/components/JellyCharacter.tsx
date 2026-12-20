@@ -86,7 +86,7 @@ export function JellyCharacter({
   const { camera, size } = useThree();
   const animatedGroupRef = useRef<THREE.Group>(null);
   const shadowMeshRef = useRef<THREE.Mesh>(null);
-  const tetherMeshRef = useRef<THREE.Mesh>(null);
+  const tetherBeadRefs = useRef<Array<THREE.Mesh | null>>([]);
   const primaryMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
   const tetherMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
   const cleanupDragRef = useRef<(() => void) | null>(null);
@@ -110,6 +110,28 @@ export function JellyCharacter({
   );
 
   const tetherGeometry = useMemo(() => new THREE.SphereGeometry(1, 20, 16), []);
+  const tetherMaterial = useMemo(
+    () =>
+      dragMode === 'split'
+        ? new THREE.MeshPhysicalMaterial({
+            color: preset.color,
+            transmission: 0.94,
+            thickness: 0.75,
+            ior: 1.48,
+            roughness: 0.015,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.01,
+            attenuationColor: preset.attenuationColor,
+            attenuationDistance: preset.attenuationDistance,
+            envMapIntensity: 1.65,
+          })
+        : null,
+    // Created once per split-enabled instance; color tweens smoothly via tetherMatRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dragMode]
+  );
+
+  tetherMatRef.current = tetherMaterial;
 
   useEffect(() => {
     return () => {
@@ -128,6 +150,12 @@ export function JellyCharacter({
       tetherGeometry.dispose();
     };
   }, [tetherGeometry]);
+
+  useEffect(() => {
+    return () => {
+      tetherMaterial?.dispose();
+    };
+  }, [tetherMaterial]);
 
   useEffect(() => {
     return () => {
@@ -306,22 +334,37 @@ export function JellyCharacter({
       }
     }
 
-    // Organic translucent tether droplet connecting home anchor to dragged jelly during pull-to-split.
-    const tether = tetherMeshRef.current;
-    if (tether) {
-      const pull = state.pullRatio;
-      if (dragMode === 'split' && pull > 0.22) {
-        tether.visible = true;
+    // 3-bead graduated glossy liquid neck connecting home anchor to dragged jelly during pull-to-split.
+    const pull = state.pullRatio;
+    const neckSpecs: ReadonlyArray<{ frac: number; thick: number; stretchX: number }> = [
+      { frac: 0.22, thick: 0.25, stretchX: 1.25 },
+      { frac: 0.52, thick: 0.14, stretchX: 1.55 },
+      { frac: 0.8, thick: 0.19, stretchX: 1.15 },
+    ];
+    for (let i = 0; i < neckSpecs.length; i += 1) {
+      const bead = tetherBeadRefs.current[i];
+      const spec = neckSpecs[i];
+      if (!bead || !spec) {
+        continue;
+      }
+      if (dragMode === 'split' && pull > 0.18) {
+        bead.visible = true;
         const dx = state.dragX;
         const dy = state.dragY;
         const dist = Math.hypot(dx, dy);
         const angle = Math.atan2(dy, dx);
-        const thickness = THREE.MathUtils.lerp(0.28, 0.13, Math.min(1, pull));
-        tether.position.set(dx * 0.45, geometryCenter.y + baseFloatY + dy * 0.45, 0);
-        tether.rotation.set(0, 0, angle);
-        tether.scale.set(Math.max(0.2, dist * 0.55), thickness, thickness);
+        const tension = Math.min(1, pull);
+        const thickness = spec.thick * THREE.MathUtils.lerp(1.05, i === 1 ? 0.45 : 0.72, tension);
+        const span = Math.max(thickness, dist * 0.28 * spec.stretchX);
+        bead.position.set(
+          dx * spec.frac,
+          geometryCenter.y + baseFloatY + dy * spec.frac,
+          0.02
+        );
+        bead.rotation.set(0, 0, angle);
+        bead.scale.set(span, thickness, thickness * 0.92);
       } else {
-        tether.visible = false;
+        bead.visible = false;
       }
     }
   });
@@ -529,23 +572,20 @@ export function JellyCharacter({
         </mesh>
       ) : null}
 
-      {/* Organic translucent tether droplet visible while pulling primary to split */}
-      {dragMode === 'split' ? (
-        <mesh ref={tetherMeshRef} geometry={tetherGeometry} visible={false}>
-          <meshPhysicalMaterial
-            ref={tetherMatRef}
-            color={preset.color}
-            transmission={0.94}
-            thickness={0.75}
-            ior={1.48}
-            roughness={0.025}
-            clearcoat={1.0}
-            clearcoatRoughness={0.02}
-            attenuationColor={preset.attenuationColor}
-            attenuationDistance={preset.attenuationDistance}
-          />
-        </mesh>
-      ) : null}
+      {/* 3-bead graduated translucent liquid neck visible while pulling primary to split */}
+      {dragMode === 'split' && tetherMaterial
+        ? [0, 1, 2].map((idx) => (
+            <mesh
+              key={`tether-${idx}`}
+              ref={(el) => {
+                tetherBeadRefs.current[idx] = el;
+              }}
+              geometry={tetherGeometry}
+              material={tetherMaterial}
+              visible={false}
+            />
+          ))
+        : null}
 
       <group ref={animatedGroupRef}>
         {coreMaterial ? (

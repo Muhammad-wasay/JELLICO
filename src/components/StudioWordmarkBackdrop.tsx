@@ -2,39 +2,59 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
 export interface StudioWordmarkBackdropProps {
+  readonly text?: string;
+  readonly color?: string;
   readonly isPortrait?: boolean;
+  readonly yOffset?: number;
+  readonly widthScale?: number;
+  readonly opaqueRefract?: boolean;
 }
 
 const CANVAS_WIDTH = 2048;
-const CANVAS_HEIGHT = 640;
-const WORDMARK_TEXT = 'Jellico';
-const WORDMARK_COLOR = '#94264d';
+const CANVAS_HEIGHT = 720;
+const MAX_FONT_PX = 470;
+const TARGET_TEXT_WIDTH = 1860;
 
-function drawWordmark(canvas: HTMLCanvasElement): void {
+function drawWordmark(canvas: HTMLCanvasElement, text: string, color: string): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return;
   }
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.font = '700 410px "Fredoka", ui-rounded, system-ui, sans-serif';
+  const label = text.trim() || 'Jellico';
+
+  // Fit font size dynamically so both short ("9 am") and wide ("Automation") labels stay crisp.
+  let fontSize = MAX_FONT_PX;
+  ctx.font = `700 ${fontSize}px "Fredoka", ui-rounded, system-ui, sans-serif`;
+  const measured = ctx.measureText(label).width;
+  if (measured > TARGET_TEXT_WIDTH && measured > 0) {
+    fontSize = Math.floor((fontSize * TARGET_TEXT_WIDTH) / measured);
+  }
+  ctx.font = `700 ${fontSize}px "Fredoka", ui-rounded, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = WORDMARK_COLOR;
-  ctx.fillText(WORDMARK_TEXT, canvas.width / 2, canvas.height / 2 + 12);
+  ctx.fillStyle = color;
+  ctx.fillText(label, canvas.width / 2, canvas.height / 2 + fontSize * 0.03);
 }
 
 /**
- * Alpha-tested burgundy wordmark plane positioned behind the hero jelly so
- * the crystal-clear transmission pass physically refracts the letterforms.
+ * Giant bold rounded backdrop plane behind floating jelly characters.
+ * When `opaqueRefract` is true, alpha-tested opaque creamy-white pixels are written
+ * into Three.js's transmissionSamplerMap so glossy jellies visibly refract the text
+ * with zero dark eye-blotch artifacts.
  */
 export function StudioWordmarkBackdrop({
+  text = 'Jellico',
+  color = '#fffdf8',
   isPortrait = false,
+  yOffset,
+  widthScale = 1,
+  opaqueRefract = true,
 }: StudioWordmarkBackdropProps) {
   const { canvas, texture } = useMemo(() => {
     const offscreen = document.createElement('canvas');
     offscreen.width = CANVAS_WIDTH;
     offscreen.height = CANVAS_HEIGHT;
-    drawWordmark(offscreen);
 
     const tex = new THREE.CanvasTexture(offscreen);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -44,6 +64,9 @@ export function StudioWordmarkBackdrop({
   }, []);
 
   useEffect(() => {
+    drawWordmark(canvas, text, color);
+    texture.needsUpdate = true;
+
     let active = true;
     const fonts = document.fonts;
     if (fonts && typeof fonts.ready?.then === 'function') {
@@ -51,14 +74,14 @@ export function StudioWordmarkBackdrop({
         if (!active) {
           return;
         }
-        drawWordmark(canvas);
+        drawWordmark(canvas, text, color);
         texture.needsUpdate = true;
       });
     }
     return () => {
       active = false;
     };
-  }, [canvas, texture]);
+  }, [canvas, texture, text, color]);
 
   useEffect(() => {
     return () => {
@@ -66,21 +89,36 @@ export function StudioWordmarkBackdrop({
     };
   }, [texture]);
 
+  const planeW = (isPortrait ? 4.35 : 7.4) * widthScale;
+  const planeH = planeW * (CANVAS_HEIGHT / CANVAS_WIDTH);
+  const posY = yOffset ?? (isPortrait ? 1.18 : 1.06);
+
   return (
     <mesh
       name="studio-wordmark-backdrop"
-      position={[0, isPortrait ? 1.54 : 1.16, -1.65]}
+      position={[0, posY, -1.55]}
       renderOrder={0}
     >
-      <planeGeometry args={isPortrait ? [4.2, 1.3] : [6.8, 2.1]} />
-      <meshBasicMaterial
-        map={texture}
-        transparent
-        depthWrite={false}
-        depthTest
-        opacity={0.22}
-        toneMapped={false}
-      />
+      <planeGeometry args={[planeW, planeH]} />
+      {opaqueRefract ? (
+        <meshBasicMaterial
+          map={texture}
+          alphaTest={0.45}
+          transparent={false}
+          depthWrite
+          depthTest
+          toneMapped={false}
+        />
+      ) : (
+        <meshBasicMaterial
+          map={texture}
+          transparent
+          depthWrite={false}
+          depthTest
+          opacity={0.28}
+          toneMapped={false}
+        />
+      )}
     </mesh>
   );
 }

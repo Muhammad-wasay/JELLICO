@@ -9,6 +9,7 @@ import {
   createIdleJellyTimeline,
   createInitialJellyMotionState,
   triggerMergeAbsorb,
+  triggerSplitRecoil,
   type JellyMotionState,
 } from '../animations/jellyMotion';
 import { JellyCharacter } from '../components/JellyCharacter';
@@ -28,6 +29,11 @@ export interface PlaygroundAgentProps {
   readonly merging?: boolean;
   readonly mergeTargetPos?: readonly [number, number, number];
   readonly absorbToken?: number;
+  readonly splitRecoilEvent?: {
+    readonly token: number;
+    readonly dirX: number;
+    readonly dirY: number;
+  } | null;
   readonly introRunId?: number;
   readonly spawnFrom?: readonly [number, number, number];
   readonly showFloorShadow?: boolean;
@@ -59,6 +65,7 @@ export function PlaygroundAgent({
   merging = false,
   mergeTargetPos,
   absorbToken = 0,
+  splitRecoilEvent = null,
   introRunId,
   spawnFrom,
   showFloorShadow = true,
@@ -78,6 +85,7 @@ export function PlaygroundAgent({
   const spawnPlayedRef = useRef<boolean>(false);
   const mergePlayedRef = useRef<boolean>(false);
   const prevAbsorbRef = useRef<number>(absorbToken);
+  const prevRecoilTokenRef = useRef<number>(splitRecoilEvent?.token ?? 0);
   const onMergeCompleteRef = useRef(onMergeComplete);
   onMergeCompleteRef.current = onMergeComplete;
   const pendingRoleRef = useRef<AgentId>(roleId);
@@ -210,6 +218,15 @@ export function PlaygroundAgent({
       triggerMergeAbsorb(motionStateRef.current);
     }
   }, [absorbToken]);
+
+  // Primary recoils elastically opposite the pinch-off bubble direction.
+  useEffect(() => {
+    if (!splitRecoilEvent || splitRecoilEvent.token === prevRecoilTokenRef.current) {
+      return;
+    }
+    prevRecoilTokenRef.current = splitRecoilEvent.token;
+    triggerSplitRecoil(motionStateRef.current, splitRecoilEvent.dirX, splitRecoilEvent.dirY);
+  }, [splitRecoilEvent]);
 
   if (!renderedDef || !targetDef) {
     return null;

@@ -1,23 +1,32 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
+import gsap from 'gsap';
 import * as THREE from 'three';
-import type { JellyMotionState } from '../animations/jellyMotion';
+import { prefersReducedMotion, type JellyMotionState } from '../animations/jellyMotion';
 import { createCausticShadowMaterial } from '../shaders/causticShadowShader';
 import { StudioWordmarkBackdrop } from './StudioWordmarkBackdrop';
 
 export interface StudioEnvironmentProps {
   readonly motionStateRef?: React.RefObject<JellyMotionState>;
+  readonly backgroundColor?: string;
+  readonly floorColor?: string;
   readonly contactColor?: string;
   readonly causticColor?: string;
   readonly showCenterShadow?: boolean;
+  readonly floatingAir?: boolean;
   readonly showBackdropWordmark?: boolean;
+  readonly backdropText?: string;
+  readonly backdropColor?: string;
+  readonly backdropYOffset?: number;
+  readonly backdropWidthScale?: number;
+  readonly opaqueWordmark?: boolean;
   readonly isPortrait?: boolean;
 }
 
 /**
  * Generates a smooth seamless cyclorama ("infinity cove") curving from a flat
- * studio floor into a vertical pastel pink backdrop wall.
+ * studio floor into a vertical backdrop wall (used only when floatingAir is false).
  */
 function createCycloramaGeometry(): THREE.BufferGeometry {
   const width = 56;
@@ -83,40 +92,96 @@ function createCycloramaGeometry(): THREE.BufferGeometry {
 
 export function StudioEnvironment({
   motionStateRef,
+  backgroundColor = '#ffb8cd',
+  floorColor,
   contactColor = '#df4d7a',
   causticColor = '#ff7ca4',
   showCenterShadow = false,
+  floatingAir = false,
   showBackdropWordmark = false,
+  backdropText = 'Jellico',
+  backdropColor = '#fffdf8',
+  backdropYOffset,
+  backdropWidthScale = 1,
+  opaqueWordmark = true,
   isPortrait = false,
 }: StudioEnvironmentProps) {
-  const cycloramaGeometry = useMemo(() => createCycloramaGeometry(), []);
+  const cycloramaGeometry = useMemo(
+    () => (floatingAir ? null : createCycloramaGeometry()),
+    [floatingAir]
+  );
   const causticMaterial = useMemo(
-    () => createCausticShadowMaterial(contactColor, causticColor),
-    [contactColor, causticColor]
+    () =>
+      showCenterShadow && !floatingAir
+        ? createCausticShadowMaterial(contactColor, causticColor)
+        : null,
+    [showCenterShadow, floatingAir, contactColor, causticColor]
   );
 
-  const causticRef = useRef<THREE.ShaderMaterial>(causticMaterial);
+  const initialBgRef = useRef<string>(backgroundColor);
+  const bgColorRef = useRef<THREE.Color>(null);
+  const floorMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const bgInitializedRef = useRef<boolean>(false);
+  const causticRef = useRef<THREE.ShaderMaterial | null>(causticMaterial);
   causticRef.current = causticMaterial;
+
+  const targetFloorColor = floorColor ?? backgroundColor;
+
+  useEffect(() => {
+    const bg = bgColorRef.current;
+    const floorMat = floorMatRef.current;
+    const nextBg = new THREE.Color(backgroundColor);
+    const nextFloor = new THREE.Color(targetFloorColor);
+
+    if (!bgInitializedRef.current || prefersReducedMotion()) {
+      bgInitializedRef.current = true;
+      bg?.copy(nextBg);
+      floorMat?.color.copy(nextFloor);
+      return;
+    }
+
+    if (bg) {
+      gsap.to(bg, {
+        r: nextBg.r,
+        g: nextBg.g,
+        b: nextBg.b,
+        duration: 0.78,
+        ease: 'power2.inOut',
+        overwrite: 'auto',
+      });
+    }
+    if (floorMat) {
+      gsap.to(floorMat.color, {
+        r: nextFloor.r,
+        g: nextFloor.g,
+        b: nextFloor.b,
+        duration: 0.78,
+        ease: 'power2.inOut',
+        overwrite: 'auto',
+      });
+    }
+  }, [backgroundColor, targetFloorColor]);
 
   useEffect(() => {
     return () => {
-      cycloramaGeometry.dispose();
+      cycloramaGeometry?.dispose();
     };
   }, [cycloramaGeometry]);
 
   useEffect(() => {
     return () => {
-      causticMaterial.dispose();
+      causticMaterial?.dispose();
     };
   }, [causticMaterial]);
 
   useFrame(() => {
     const state = motionStateRef?.current;
-    if (!state) {
+    const mat = causticRef.current;
+    if (!state || !mat) {
       return;
     }
-    const liftUniform = causticRef.current.uniforms['uLift'];
-    const squashUniform = causticRef.current.uniforms['uSquash'];
+    const liftUniform = mat.uniforms['uLift'];
+    const squashUniform = mat.uniforms['uSquash'];
     if (liftUniform) {
       liftUniform.value = state.lift;
     }
@@ -128,106 +193,121 @@ export function StudioEnvironment({
 
   return (
     <group name="studio-environment">
-      <color attach="background" args={['#ffd0de']} />
+      <color ref={bgColorRef} attach="background" args={[initialBgRef.current]} />
 
-      {/* Seamless pastel pink cyclorama with gentle visible cove horizon for crystal refraction */}
-      <mesh geometry={cycloramaGeometry} position={[0, 0, 0]} receiveShadow={false}>
-        <meshStandardMaterial color="#ffc4d4" roughness={0.95} metalness={0} />
-      </mesh>
+      {/* Ground cyclorama only when floatingAir is disabled */}
+      {!floatingAir && cycloramaGeometry ? (
+        <mesh geometry={cycloramaGeometry} position={[0, 0, 0]} receiveShadow={false}>
+          <meshStandardMaterial
+            ref={floorMatRef}
+            color={targetFloorColor}
+            roughness={0.95}
+            metalness={0}
+          />
+        </mesh>
+      ) : null}
 
-      {showBackdropWordmark ? <StudioWordmarkBackdrop isPortrait={isPortrait} /> : null}
+      {showBackdropWordmark ? (
+        <StudioWordmarkBackdrop
+          text={backdropText}
+          color={backdropColor}
+          isPortrait={isPortrait}
+          yOffset={backdropYOffset}
+          widthScale={backdropWidthScale}
+          opaqueRefract={opaqueWordmark}
+        />
+      ) : null}
 
-      {/* Optional single center shadow when rendering the solo hero */}
-      {showCenterShadow ? (
+      {showCenterShadow && !floatingAir && causticMaterial ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={causticMaterial}>
           <planeGeometry args={[5.8, 5.8]} />
         </mesh>
       ) : null}
 
-      {/* Crystal-clear studio softbox HDRI with edge sparkle strips & rosy grazing contrast */}
+      {/* Neutral crystal-clear softbox HDRI so every theme color refracts cleanly */}
       <Environment resolution={256} frames={1}>
-        <color attach="background" args={['#fff2f6']} />
+        <color attach="background" args={['#fafbfe']} />
         {/* Primary pure-white upper-left studio softbox */}
         <Lightformer
           form="rect"
-          intensity={8.2}
+          intensity={8.4}
           color="#ffffff"
-          scale={[2.1, 1.3, 1]}
-          position={[-2.0, 2.7, 4.4]}
+          scale={[2.15, 1.35, 1]}
+          position={[-2.0, 2.75, 4.4]}
           target={[0, 1.0, 0]}
         />
-        {/* Crisp left vertical edge glint for beveled crystal silhouettes */}
+        {/* Crisp left vertical edge glint */}
         <Lightformer
           form="rect"
-          intensity={4.2}
+          intensity={4.5}
           color="#ffffff"
-          scale={[0.85, 3.6, 1]}
+          scale={[0.82, 3.8, 1]}
           position={[-4.2, 2.0, 4.2]}
           target={[0, 1.0, 0]}
         />
         {/* Crisp right vertical edge glint */}
         <Lightformer
           form="rect"
-          intensity={4.2}
+          intensity={4.4}
           color="#ffffff"
-          scale={[0.85, 3.4, 1]}
+          scale={[0.82, 3.6, 1]}
           position={[4.2, 1.9, 4.2]}
           target={[0, 1.0, 0]}
         />
-        {/* Deeper rose-pink grazing contrast panels behind sides to outline crystal edges */}
+        {/* Subtle neutral grazing contrast panels behind sides to outline crystal edges */}
         <Lightformer
           form="rect"
-          intensity={1.35}
-          color="#ffb8cc"
-          scale={[4.5, 4.5, 1]}
+          intensity={1.25}
+          color="#e4e8f2"
+          scale={[4.6, 4.6, 1]}
           position={[-5.2, 1.8, -3.5]}
           target={[0, 1.0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.35}
-          color="#ffb8cc"
-          scale={[4.5, 4.5, 1]}
+          intensity={1.25}
+          color="#e4e8f2"
+          scale={[4.6, 4.6, 1]}
           position={[5.2, 1.8, -3.5]}
           target={[0, 1.0, 0]}
         />
         {/* Bright curved upper-left glossy rim arc */}
         <Lightformer
           form="circle"
-          intensity={3.6}
-          color="#fff7fa"
-          scale={4.2}
+          intensity={3.9}
+          color="#ffffff"
+          scale={4.4}
           position={[-4.8, 3.6, -1.6]}
           target={[0, 1.0, 0]}
         />
         {/* Overhead soft studio canopy */}
         <Lightformer
           form="circle"
-          intensity={1.8}
+          intensity={1.9}
           color="#ffffff"
-          scale={11}
+          scale={11.5}
           position={[0, 7.2, 0.8]}
           rotation={[Math.PI / 2, 0, 0]}
         />
-        {/* Clean neutral-white back rim panel for juicy translucency */}
+        {/* Clean neutral-white back rim panel for crisp text refraction */}
         <Lightformer
           form="circle"
-          intensity={2.6}
-          color="#fff7fb"
-          scale={8.0}
+          intensity={2.9}
+          color="#ffffff"
+          scale={8.4}
           position={[0.6, 2.6, -6.5]}
           target={[0, 1.0, 0]}
         />
       </Environment>
 
       {/* Soft upper-left key light */}
-      <directionalLight position={[-4.4, 4.6, 0.4]} intensity={0.82} color="#ffffff" />
+      <directionalLight position={[-4.4, 4.6, 0.4]} intensity={0.84} color="#ffffff" />
 
-      {/* Clean bright studio hemisphere fill */}
-      <hemisphereLight args={['#ffffff', '#ffd0de', 1.25]} />
+      {/* Clean bright neutral hemisphere fill */}
+      <hemisphereLight args={['#ffffff', '#f5f6fb', 1.28]} />
 
       {/* Subtle back-right glossy rim light */}
-      <directionalLight position={[3.6, 2.2, -5.0]} intensity={0.55} color="#fff2f7" />
+      <directionalLight position={[3.6, 2.2, -5.0]} intensity={0.58} color="#ffffff" />
     </group>
   );
 }

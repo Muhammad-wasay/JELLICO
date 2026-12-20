@@ -1,20 +1,27 @@
 import { AGENT_REGISTRY, type AgentId } from '../agents/agentRegistry';
+import { getThemeCssVars, type AgentTheme } from '../theme/agentThemes';
 
 export interface SiteFooterProps {
+  readonly theme: AgentTheme;
   readonly onJumpToRole: (roleId: AgentId) => void;
+  readonly onOpenWorkspace: () => void;
 }
 
 /**
- * Clean pastel studio footer linking directly back to each live 3D role in the hero.
+ * Clean pastel studio footer linking directly to each live 3D role and the dedicated Workspace.
  */
-export function SiteFooter({ onJumpToRole }: SiteFooterProps) {
+export function SiteFooter({ theme, onJumpToRole, onOpenWorkspace }: SiteFooterProps) {
   return (
-    <footer className="site-footer">
+    <footer className="site-footer" style={getThemeCssVars(theme)}>
       <div className="site-footer-inner">
         <div className="footer-brand-block">
-          <a href="#hero" className="brand-mark footer-brand">
+          <button
+            type="button"
+            className="brand-mark footer-brand brand-mark-btn"
+            onClick={() => onJumpToRole('main-assistant')}
+          >
             Jellico
-          </a>
+          </button>
           <p className="footer-summary">
             One jelly assistant that morphs, splits, and merges around your day.
           </p>
@@ -31,6 +38,13 @@ export function SiteFooter({ onJumpToRole }: SiteFooterProps) {
               {agent.name.replace(' Agent', '')}
             </button>
           ))}
+          <button
+            type="button"
+            className="footer-role-link footer-workspace-link"
+            onClick={onOpenWorkspace}
+          >
+            Open Workspace
+          </button>
         </nav>
       </div>
     </footer>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAgentById } from '../agents/agentRegistry';
+import { getAgentById, type AgentId } from '../agents/agentRegistry';
 import { WorkspaceStageScene } from '../components/WorkspaceStageScene';
+import { getAgentTheme, getThemeCssVars } from '../theme/agentThemes';
 import { ACTIVITY_STATUS_LABELS } from '../workflow/taskTypes';
 import { useWorkspaceController } from '../workflow/useWorkspaceController';
 import { AgentRoster } from './AgentRoster';
@@ -8,15 +9,39 @@ import { TaskComposer } from './TaskComposer';
 import { TaskHistory } from './TaskHistory';
 import { TaskInspector } from './TaskInspector';
 
+export interface WorkspaceSectionProps {
+  readonly initialAgentId?: AgentId;
+  readonly standalonePage?: boolean;
+  readonly onSelectedAgentChange?: (agentId: AgentId) => void;
+  readonly onBackToShowcase?: () => void;
+}
+
 /**
- * Interactive Agent Playground supporting secure server-side Gemini AI
+ * Dedicated Interactive Agent Playground supporting secure server-side Gemini AI
  * orchestration and explicit opt-in simulated demo mode.
  */
-export function WorkspaceSection() {
+export function WorkspaceSection({
+  initialAgentId,
+  standalonePage = false,
+  onSelectedAgentChange,
+  onBackToShowcase,
+}: WorkspaceSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const [isInView, setIsInView] = useState<boolean>(false);
-  const [hasEnteredView, setHasEnteredView] = useState<boolean>(false);
+  const appliedInitialRef = useRef<boolean>(!initialAgentId);
+  const [isInView, setIsInView] = useState<boolean>(standalonePage);
+  const [hasEnteredView, setHasEnteredView] = useState<boolean>(standalonePage);
   const controller = useWorkspaceController();
+
+  useEffect(() => {
+    if (!appliedInitialRef.current && initialAgentId) {
+      appliedInitialRef.current = true;
+      if (controller.selectedAgentId !== initialAgentId) {
+        controller.selectAgent(initialAgentId);
+      }
+      return;
+    }
+    onSelectedAgentChange?.(controller.selectedAgentId);
+  }, [initialAgentId, controller.selectedAgentId, controller.selectAgent, onSelectedAgentChange]);
 
   // Lazy-mount Workspace WebGL canvas near viewport, and pause off-screen frames.
   useEffect(() => {
@@ -78,18 +103,36 @@ export function WorkspaceSection() {
           ? 'API key missing — add GEMINI_API_KEY in .env'
           : 'API server offline — run npm run dev:server';
 
+  const selectedTheme = getAgentTheme(controller.selectedAgentId);
+
   return (
     <section
       id="workspace"
       ref={sectionRef}
-      className="workspace-section"
+      className={`workspace-section${standalonePage ? ' is-standalone' : ''}`}
+      style={getThemeCssVars(selectedTheme)}
       aria-labelledby="workspace-heading"
     >
       <div className="workspace-container">
         <div className="workspace-header">
-          <h2 id="workspace-heading" className="workspace-heading">
-            Interactive Agent Playground
-          </h2>
+          {standalonePage && onBackToShowcase ? (
+            <button
+              type="button"
+              className="workspace-back-link"
+              onClick={onBackToShowcase}
+            >
+              &#8592; Back to Jellico showcase
+            </button>
+          ) : null}
+          {standalonePage ? (
+            <h1 id="workspace-heading" className="workspace-heading">
+              Interactive Agent Workspace
+            </h1>
+          ) : (
+            <h2 id="workspace-heading" className="workspace-heading">
+              Interactive Agent Playground
+            </h2>
+          )}
           <p className="workspace-subtitle">
             Delegate tasks to specialized Gemini agents through a secure server-side API layer,
             or switch explicitly to Simulated demo mode without an API key.

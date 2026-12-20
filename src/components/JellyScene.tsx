@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import type { AgentId } from '../agents/agentRegistry';
 import { useAgentGeometryCache } from '../agents/useAgentGeometryCache';
 import { PlaygroundAgent } from '../agents/PlaygroundAgent';
+import type { AgentTheme } from '../theme/agentThemes';
+import {
+  AmbientJellyDroplets,
+  SplitBubbleBurst,
+  type SplitBurstEvent,
+} from './JellyBubbleEffects';
 import { IntroCompanions } from './IntroCompanions';
 import { StudioEnvironment } from './StudioEnvironment';
 import {
@@ -14,8 +20,17 @@ import {
   type SubAgentInstance,
 } from '../state/playgroundState';
 
+export interface SplitRecoilEvent {
+  readonly token: number;
+  readonly dirX: number;
+  readonly dirY: number;
+}
+
 export interface JellySceneProps {
   readonly activeRole: AgentId;
+  readonly theme: AgentTheme;
+  readonly burstEvent: SplitBurstEvent | null;
+  readonly splitRecoilEvent?: SplitRecoilEvent | null;
   readonly subAgents: ReadonlyArray<SubAgentInstance>;
   readonly selectedId: string | null;
   readonly isMergeHovering: boolean;
@@ -55,32 +70,32 @@ function ResponsiveCameraRig({ isPortrait, hasSubAgents, showCompanions }: Camer
     if (isPortrait) {
       if (hasSubAgents) {
         const z = THREE.MathUtils.clamp(6.1 / Math.max(aspect, 0.42), 10.8, 14.0);
-        camera.position.set(0, 2.0, z);
-        camera.lookAt(0, 1.28, 0);
+        camera.position.set(0, 1.9, z);
+        camera.lookAt(0, 1.24, 0);
       } else if (showCompanions) {
         const z = THREE.MathUtils.clamp(5.2 / Math.max(aspect, 0.42), 8.6, 12.0);
-        camera.position.set(0, 1.56, z);
-        camera.lookAt(0, 1.02, 0);
+        camera.position.set(0, 1.48, z);
+        camera.lookAt(0, 1.0, 0);
       } else {
         const z = THREE.MathUtils.clamp(4.9 / Math.max(aspect, 0.42), 7.8, 11.2);
-        camera.position.set(0, 1.5, z);
-        camera.lookAt(0, 1.0, 0);
+        camera.position.set(0, 1.42, z);
+        camera.lookAt(0, 0.96, 0);
       }
       camera.updateProjectionMatrix();
       return;
     }
 
     if (hasSubAgents) {
-      const z = THREE.MathUtils.clamp(13.6 / Math.max(aspect, 1.05), 8.6, 11.4);
-      camera.position.set(0, 1.62, z);
-      camera.lookAt(0, 0.86, 0);
+      const z = THREE.MathUtils.clamp(13.6 / Math.max(aspect, 1.05), 8.6, 11.2);
+      camera.position.set(0, 1.52, z);
+      camera.lookAt(0, 0.94, 0);
     } else if (showCompanions) {
-      const z = THREE.MathUtils.clamp(12.0 / Math.max(aspect, 1.15), 7.5, 8.8);
-      camera.position.set(0, 1.45, z);
-      camera.lookAt(0, 0.88, 0);
+      const z = THREE.MathUtils.clamp(12.2 / Math.max(aspect, 1.15), 7.9, 9.2);
+      camera.position.set(0, 1.44, z);
+      camera.lookAt(0, 1.06, 0);
     } else {
-      camera.position.set(0, 1.38, 6.2);
-      camera.lookAt(0, 0.88, 0);
+      camera.position.set(0, 1.38, 6.45);
+      camera.lookAt(0, 1.06, 0);
     }
     camera.updateProjectionMatrix();
   }, [camera, size.width, size.height, isPortrait, hasSubAgents, showCompanions]);
@@ -97,6 +112,9 @@ interface SceneContentProps extends JellySceneProps {
 
 function JellySceneContent({
   activeRole,
+  theme,
+  burstEvent,
+  splitRecoilEvent = null,
   subAgents,
   selectedId,
   isMergeHovering,
@@ -138,7 +156,6 @@ function JellySceneContent({
     []
   );
 
-  // Clean up removed sub-agent getters.
   useEffect(() => {
     const validIds = new Set<string>(['primary', ...subAgents.map((s) => s.instanceId)]);
     for (const key of positionGettersRef.current.keys()) {
@@ -148,7 +165,6 @@ function JellySceneContent({
     }
   }, [subAgents]);
 
-  // Read-only debug projection snapshot for automated mouse/touch verification.
   useEffect(() => {
     const projectPoint = (world: readonly [number, number, number]): [number, number] => {
       camera.updateMatrixWorld();
@@ -199,12 +215,26 @@ function JellySceneContent({
         showCompanions={showCompanions}
       />
       <StudioEnvironment
+        backgroundColor={theme.bgHex}
+        floatingAir
         showCenterShadow={false}
         showBackdropWordmark
+        backdropText={theme.wordmark}
+        backdropColor="#fffdf8"
+        backdropYOffset={isPortrait ? 1.14 : 0.98}
+        opaqueWordmark
         isPortrait={isPortrait}
       />
 
-      {/* Supporting intro chorus companions */}
+      <AmbientJellyDroplets
+        center={[primaryPos[0], primaryPos[1] + 0.95, primaryPos[2]]}
+        color={theme.dropletHex}
+        attenuationColor={theme.dropletAttenuationHex}
+        radius={isPortrait ? 0.85 : 1.05}
+      />
+
+      <SplitBubbleBurst event={burstEvent} />
+
       <IntroCompanions
         geometryCache={geometryCache}
         isPortrait={isPortrait}
@@ -213,7 +243,6 @@ function JellySceneContent({
         onPromoteRole={onPromoteRole}
       />
 
-      {/* Primary shape-locked active role */}
       <PlaygroundAgent
         id="primary"
         roleId={activeRole}
@@ -225,9 +254,9 @@ function JellySceneContent({
         isSelected={selectedId === 'primary'}
         isMergeTarget={isMergeHovering}
         absorbToken={absorbToken}
+        splitRecoilEvent={splitRecoilEvent}
         introRunId={introRunId}
-        showFloorShadow={!isPortrait || !hasSubAgents}
-        floorShadowSize={4.8}
+        showFloorShadow={false}
         onSelect={() => onSelectInstance('primary')}
         onSplit={onPullSplit}
         onRegisterPosition={registerPosition}
@@ -236,7 +265,6 @@ function JellySceneContent({
         }}
       />
 
-      {/* Spawned sub-agents — ALWAYS share activeRole shape (Shape-Lock rule) */}
       {subAgents.map((sub) => (
         <PlaygroundAgent
           key={sub.instanceId}
@@ -251,8 +279,7 @@ function JellySceneContent({
           merging={sub.merging}
           mergeTargetPos={primaryPos}
           spawnFrom={sub.spawnFrom}
-          showFloorShadow={sub.homePos[1] < 0.8}
-          floorShadowSize={2.8}
+          showFloorShadow={false}
           onSelect={() => onSelectInstance(sub.instanceId)}
           onDragMove={(worldPos) => onSubDragMove(sub.instanceId, worldPos)}
           onDragEnd={(worldPos) => onSubDragEnd(sub.instanceId, worldPos)}
@@ -285,7 +312,7 @@ export function JellyScene(props: JellySceneProps) {
       className="studio-canvas"
       frameloop={props.frameloop ?? 'always'}
       dpr={[1, 2]}
-      camera={{ position: [0, 1.45, 7.5], fov: 32, near: 0.1, far: 60 }}
+      camera={{ position: [0, 1.35, 7.5], fov: 32, near: 0.1, far: 60 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',

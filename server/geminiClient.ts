@@ -206,10 +206,10 @@ export class GeminiInteractionsTransport implements LlmTransport {
           if (combined.signal.aborted) {
             throw timedOut
               ? new OrchestratorError(
-                  'TIMEOUT',
-                  `Gemini request timed out after ${params.timeoutMs}ms.`,
-                  504
-                )
+                'TIMEOUT',
+                `Gemini request timed out after ${params.timeoutMs}ms.`,
+                504
+              )
               : new OrchestratorError('CANCELLED', 'Task cancelled by user.', 499);
           }
           if (err instanceof OrchestratorError) {
@@ -236,3 +236,38 @@ export class GeminiInteractionsTransport implements LlmTransport {
     }
   }
 }
+
+import { OpenRouter } from "@openrouter/sdk";
+
+const openrouter = new OpenRouter({
+  apiKey: "<OPENROUTER_API_KEY>"
+});
+
+// Stream the response to get reasoning tokens in usage
+const stream = await openrouter.chat.send({
+  chatRequest: {
+    model: "prime-intellect/intellect-4:free",
+    messages: [
+      {
+        role: "user",
+        content: "How many r's are in the word 'strawberry'?"
+      }
+    ],
+    stream: true
+  }
+});
+
+let response = "";
+for await (const chunk of stream) {
+  const content = chunk.choices[0]?.delta?.content;
+  if (content) {
+    response += content;
+    process.stdout.write(content);
+  }
+
+  // Usage information comes in the final chunk
+  if (chunk.usage) {
+    console.log("\nReasoning tokens:", chunk.usage.completionTokensDetails?.reasoningTokens);
+  }
+}
+

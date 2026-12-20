@@ -337,7 +337,7 @@ export function animateMorphTransition(
 }
 
 /**
- * Organic gummy separation recoil when a sub-agent spawns from a pull-to-split gesture.
+ * Organic bubble-pop separation arc when a sub-agent spawns from a pull-to-split gesture.
  */
 export function animateSubAgentSpawn(
   state: JellyMotionState,
@@ -356,29 +356,87 @@ export function animateSubAgentSpawn(
   gsap.killTweensOf(state, 'dragX,dragY,morphScaleX,morphScaleY,morphScaleZ');
   state.dragX = fromOffsetX;
   state.dragY = fromOffsetY;
-  state.morphScaleX = 0.72;
-  state.morphScaleY = 1.24;
-  state.morphScaleZ = 0.72;
+  state.morphScaleX = 0.56;
+  state.morphScaleY = 1.38;
+  state.morphScaleZ = 0.56;
 
-  gsap.to(state, {
-    dragX: 0,
-    dragY: 0,
-    duration: 0.58,
-    ease: 'power3.out',
-    overwrite: 'auto',
-  });
-  gsap.to(state, {
-    morphScaleX: 1,
-    morphScaleY: 1,
-    morphScaleZ: 1,
-    duration: 0.62,
-    ease: 'elastic.out(0.95, 0.46)',
-    overwrite: 'auto',
-  });
+  // Curved buoyant pop-up arc before settling into the flanking slot.
+  const arcPeakX = fromOffsetX * 0.42;
+  const arcPeakY = fromOffsetY * 0.25 + 0.36;
+
+  const arcTl = gsap.timeline();
+  arcTl
+    .to(state, {
+      dragX: arcPeakX,
+      dragY: arcPeakY,
+      duration: 0.24,
+      ease: 'power2.out',
+    })
+    .to(state, {
+      dragX: 0,
+      dragY: 0,
+      duration: 0.52,
+      ease: 'elastic.out(0.88, 0.48)',
+    });
+
+  const shapeTl = gsap.timeline();
+  shapeTl
+    .to(state, {
+      morphScaleX: 1.18,
+      morphScaleY: 0.86,
+      morphScaleZ: 1.18,
+      duration: 0.19,
+      ease: 'power2.out',
+    })
+    .to(state, {
+      morphScaleX: 1,
+      morphScaleY: 1,
+      morphScaleZ: 1,
+      duration: 0.58,
+      ease: 'elastic.out(0.95, 0.44)',
+    });
 }
 
 /**
- * Smooth organic pull into the main character before removing a merged sub-agent.
+ * Elastic recoil kick on the primary character when a sub-agent pinches off like a bubble.
+ */
+export function triggerSplitRecoil(
+  state: JellyMotionState,
+  dirX: number,
+  dirY: number
+): void {
+  if (prefersReducedMotion()) {
+    return;
+  }
+
+  const mag = Math.hypot(dirX, dirY) || 1;
+  const nx = dirX / mag;
+  const ny = dirY / mag;
+
+  gsap.killTweensOf(state, 'dragX,dragY,mergePulse,tiltZ');
+
+  gsap.fromTo(
+    state,
+    {
+      dragX: -nx * 0.18,
+      dragY: -ny * 0.11,
+      tiltZ: nx * 0.14,
+      mergePulse: 0.11,
+    },
+    {
+      dragX: 0,
+      dragY: 0,
+      tiltZ: 0,
+      mergePulse: 0,
+      duration: 0.66,
+      ease: 'elastic.out(0.92, 0.42)',
+      overwrite: 'auto',
+    }
+  );
+}
+
+/**
+ * Curved liquid melt-back pull into the main character before removing a merged sub-agent.
  */
 export function animateSubAgentMerge(
   state: JellyMotionState,
@@ -393,20 +451,31 @@ export function animateSubAgentMerge(
     return;
   }
 
-  gsap.to(state, {
+  const arcX = targetDeltaX * 0.46;
+  const arcY = targetDeltaY * 0.35 + 0.34;
+
+  const tl = gsap.timeline({ onComplete });
+  tl.to(state, {
+    dragX: arcX,
+    dragY: arcY,
+    morphScaleX: 0.86,
+    morphScaleY: 1.26,
+    morphScaleZ: 0.86,
+    duration: 0.18,
+    ease: 'power2.out',
+  }).to(state, {
     dragX: targetDeltaX,
     dragY: targetDeltaY,
-    morphScaleX: 0.42,
-    morphScaleY: 0.36,
-    morphScaleZ: 0.42,
-    duration: 0.28,
+    morphScaleX: 0.34,
+    morphScaleY: 0.32,
+    morphScaleZ: 0.34,
+    duration: 0.24,
     ease: 'power2.in',
-    onComplete,
   });
 }
 
 /**
- * Welcoming absorption pulse on the primary character when merging sub-agents back in.
+ * Welcoming liquid absorption pulse on the primary character when merging sub-agents back in.
  */
 export function triggerMergeAbsorb(state: JellyMotionState): void {
   if (prefersReducedMotion()) {
@@ -415,11 +484,11 @@ export function triggerMergeAbsorb(state: JellyMotionState): void {
   gsap.killTweensOf(state, 'mergePulse');
   gsap.fromTo(
     state,
-    { mergePulse: 0.12 },
+    { mergePulse: 0.17 },
     {
       mergePulse: 0,
-      duration: 0.52,
-      ease: 'elastic.out(0.9, 0.42)',
+      duration: 0.62,
+      ease: 'elastic.out(0.88, 0.4)',
       overwrite: false,
     }
   );
