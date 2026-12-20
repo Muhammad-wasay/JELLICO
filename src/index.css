@@ -38,6 +38,12 @@
   --status-completed-ink: #074f3c;
   --status-failed-bg: #ffd4d8;
   --status-failed-ink: #7a0e1d;
+  --status-cancelled-bg: #ece0e4;
+  --status-cancelled-ink: #5a3441;
+  --warning-bg: #fff4cc;
+  --warning-ink: #5c3d00;
+  --mode-live-bg: #5c0d28;
+  --mode-live-ink: #fff8fa;
 
   --container-max: 1200px;
   --radius-pill: 999px;
@@ -1701,6 +1707,210 @@ body {
   .story-secondary-link {
     transition: none;
   }
+}
+
+/* Phase 6 Backend Status, Modes, Structured Outputs & Approvals */
+.backend-status-bar {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.backend-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-title-row,
+.inspector-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.mode-badge-live {
+  background-color: var(--mode-live-bg);
+  color: var(--mode-live-ink);
+}
+
+.mode-badge-demo {
+  background-color: var(--warning-bg);
+  color: var(--warning-ink);
+}
+
+.status-cancelled {
+  background-color: var(--status-cancelled-bg);
+  color: var(--status-cancelled-ink);
+}
+
+.cancelled-panel {
+  border-radius: 14px;
+  border: 1px solid var(--studio-border-strong);
+  background-color: var(--status-cancelled-bg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cancelled-panel-text {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--status-cancelled-ink);
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.result-meta {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--status-completed-ink);
+}
+
+.result-points {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--status-completed-ink);
+}
+
+.result-sources {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--studio-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result-sources-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--status-completed-ink);
+}
+
+.sources-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.source-link {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--status-completed-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.source-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.approval-panel {
+  border-radius: 14px;
+  border: 1px solid var(--studio-border-strong);
+  background-color: var(--warning-bg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.approval-heading {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--warning-ink);
+}
+
+.approval-note {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.42;
+  color: var(--warning-ink);
+}
+
+.approval-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.approval-item {
+  border-radius: 12px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-elevated);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.approval-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.approval-kind {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--studio-ink);
+}
+
+.approval-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.42;
+  color: var(--studio-ink-muted);
+}
+
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .sr-only {

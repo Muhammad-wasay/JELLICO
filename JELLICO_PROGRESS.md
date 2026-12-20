@@ -37,9 +37,16 @@
 
 ## Current Phase
 
-### Phase 6 — Real AI Agent Intelligence & Orchestration (`in_progress`)
-- **Planned**: Secure `server/` Node HTTP API using official `@google/genai` SDK (`gemini-4-hydrogen` via Interactions API), 7 role-specific instructions, 1-level delegation with anti-loop guard, limits (3 subtasks, 4000 chars, timeout, 1 retry, `max_output_tokens`), external-action approval gate (`executed: false`), `Cancel task`, graceful `503 API_KEY_MISSING`, explicit opt-in Demo mode, `SETUP.md`, automated tests (`node --test`).
-- **Next**: Initialize Git baseline, install `@google/genai`, inspect SDK types, and implement `server/`.
+### Phase 6 — Real AI Agent Intelligence & Orchestration ✅ *(Live API key setup required by user)*
+- **Implemented**:
+  - Official `@google/genai` SDK (`v2.32.0`) isolated inside `server/` (`server/env.ts`, `server/types.ts`, `server/agentPrompts.ts`, `server/geminiClient.ts`, `server/orchestrator.ts`, `server/app.ts`, `server/index.ts`).
+  - Uses `gemini-4-hydrogen` via Interactions API (`store: false`, `thinking_level: 'low'`, `max_output_tokens`, `AbortController` timeout, max `1` retry on transient errors).
+  - Strictly 1-level delegation (`LOOP_BLOCKED` guard when `delegationDepth > 1`), max `3` subtasks, max `4,000` prompt chars, `64 KiB` JSON body cap, and forced `requiresApproval: true, executed: false` on all proposed external actions.
+  - Vite `/api` proxy (`vite.config.ts`), same-origin client (`src/workflow/apiClient.ts`), `v2` persistence (`workspaceStorage.ts`), explicit `Live AI` vs `Simulated demo` mode toggle, `Cancel task`, external-action approval panel, and `SETUP.md`.
+- **Files Changed**: `.gitignore`, `.env.example`, `SETUP.md`, `package.json`, `tsconfig.server.json`, `vite.config.ts`, `server/*`, `src/workflow/*`, `src/ui/WorkspaceSection.tsx`, `src/ui/TaskComposer.tsx`, `src/ui/TaskInspector.tsx`, `src/ui/TaskHistory.tsx`, `src/index.css`.
+- **Tests & Build Results**: `npm run typecheck` (0 errors), `npm run typecheck:server` (0 errors), `npm test` (`9/9` passed, `0` failures), `npm run build` (exit `0`, `1.78s`), Vite proxy `/api/health` (`200 configured:false`), Chrome CDP `ALL_PHASE6_BROWSER_CHECKS_PASSED` (`UNEXPECTED_CONSOLE_ERRORS: 0`, `PAGE_ERRORS: 0`, mobile `390/390`).
+- **Screenshots**: `phase6-desktop-live-setup.png`, `phase6-desktop-controls.png`, `phase6-mobile-workspace.png`, `phase6_review.md`.
+- **Remaining Blockers**: Live external Gemini responses require the user to add `GEMINI_API_KEY` to `.env` and restart `npm run dev:server`. Outbound external action execution (email/Slack/CMS/GitHub) requires separate provider integrations and credentials.
 
-### Phase 7 — Final Polish (`pending`)
+### Phase 7 — Final Polish (`in_progress`)
 - **Planned**: Vite chunk splitting, lazy WebGL `<Canvas>` mounting (`1` context at initial load), skip-link & a11y audit, static+API local production check (`JELLICO_SERVE_STATIC=true`), full desktop/mobile regression pass, final Git checkpoint.

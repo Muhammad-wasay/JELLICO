@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { AGENT_REGISTRY, getAgentById, type AgentId } from '../agents/agentRegistry';
-import type { TaskMode } from '../workflow/taskTypes';
+import type { ExecutionMode, TaskMode } from '../workflow/taskTypes';
 import type { SubmitTaskInput } from '../workflow/useWorkspaceController';
 
 export interface TaskComposerProps {
+  readonly executionMode: ExecutionMode;
   readonly selectedAgentId: AgentId;
   readonly onSelectAgent: (agentId: AgentId) => void;
   readonly onSubmitTask: (input: SubmitTaskInput) => void;
@@ -31,19 +32,20 @@ const STARTER_PROMPTS: ReadonlyArray<{
     simulateFailure: false,
   },
   {
-    label: 'Test failure recovery',
-    prompt: 'Test simulated error recovery on a draft report',
+    label: 'Draft & publish email',
+    prompt: 'Draft a short launch announcement email and publish a release note',
     agentId: 'writing',
     mode: 'single',
-    simulateFailure: true,
+    simulateFailure: false,
   },
 ];
 
 /**
- * Simple local task composer supporting single-agent assignment, Main Assistant
- * team proposals, starter prompts, and explicit failure simulation for testing.
+ * Task composer supporting both live Gemini AI requests (via server proxy)
+ * and explicit opt-in simulated demo runs.
  */
 export function TaskComposer({
+  executionMode,
   selectedAgentId,
   onSelectAgent,
   onSubmitTask,
@@ -55,12 +57,17 @@ export function TaskComposer({
   const selectedDef = getAgentById(selectedAgentId) ?? AGENT_REGISTRY[0];
   const isMainAssistant = selectedAgentId === 'main-assistant';
   const effectiveMode: TaskMode = isMainAssistant ? mode : 'single';
+  const isDemo = executionMode === 'demo';
   const canSubmit = prompt.trim().length > 0;
 
   const submitLabel =
     isMainAssistant && effectiveMode === 'multi'
-      ? 'Propose team plan'
-      : `Assign to ${selectedDef?.shortLabel ?? 'Main'}`;
+      ? isDemo
+        ? 'Propose demo plan'
+        : 'Plan with Gemini'
+      : isDemo
+        ? `Run ${selectedDef?.shortLabel ?? 'Main'} demo`
+        : `Ask ${selectedDef?.shortLabel ?? 'Main'}`;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -71,7 +78,7 @@ export function TaskComposer({
       prompt,
       assignedAgentId: selectedAgentId,
       mode: effectiveMode,
-      simulateFailure,
+      simulateFailure: isDemo ? simulateFailure : false,
     });
     setPrompt('');
     setSimulateFailure(false);
@@ -80,10 +87,16 @@ export function TaskComposer({
   return (
     <form className="composer-card" onSubmit={handleSubmit}>
       <div className="composer-head">
-        <label htmlFor="task-prompt-input" className="panel-heading">
-          Create a task
-        </label>
-        <div className="starter-chips" role="group" aria-label="Starter demo prompts">
+        <div className="composer-title-row">
+          <label htmlFor="task-prompt-input" className="panel-heading">
+            Create a task
+          </label>
+          <span className={`mode-badge ${isDemo ? 'mode-badge-demo' : 'mode-badge-live'}`}>
+            {isDemo ? 'Simulated demo' : 'Live Gemini AI'}
+          </span>
+        </div>
+
+        <div className="starter-chips" role="group" aria-label="Starter prompts">
           {STARTER_PROMPTS.map((chip) => (
             <button
               key={chip.label}
@@ -106,7 +119,12 @@ export function TaskComposer({
         id="task-prompt-input"
         className="task-textarea"
         rows={2}
-        placeholder="Describe a task to assign or let Main Assistant propose a team split..."
+        maxLength={4000}
+        placeholder={
+          isDemo
+            ? 'Describe a task to preview the simulated workflow locally...'
+            : 'Ask Gemini to plan a team or run a specialist agent securely via /api...'
+        }
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
       />
@@ -153,14 +171,18 @@ export function TaskComposer({
       </div>
 
       <div className="composer-footer">
-        <label className="failure-toggle">
-          <input
-            type="checkbox"
-            checked={simulateFailure}
-            onChange={(e) => setSimulateFailure(e.target.checked)}
-          />
-          <span>Simulate failure (demo)</span>
-        </label>
+        {isDemo ? (
+          <label className="failure-toggle">
+            <input
+              type="checkbox"
+              checked={simulateFailure}
+              onChange={(e) => setSimulateFailure(e.target.checked)}
+            />
+            <span>Simulate failure (demo)</span>
+          </label>
+        ) : (
+          <span className="field-label">Max 3 subtasks · 4,000 chars · approval required for external actions</span>
+        )}
 
         <button type="submit" className="composer-submit-btn" disabled={!canSubmit}>
           {submitLabel}

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAgentById } from '../agents/agentRegistry';
 import { WorkspaceStageScene } from '../components/WorkspaceStageScene';
-import { SIMULATION_DISCLOSURE } from '../workflow/simulatedRunner';
 import { ACTIVITY_STATUS_LABELS } from '../workflow/taskTypes';
 import { useWorkspaceController } from '../workflow/useWorkspaceController';
 import { AgentRoster } from './AgentRoster';
@@ -10,15 +9,14 @@ import { TaskHistory } from './TaskHistory';
 import { TaskInspector } from './TaskInspector';
 
 /**
- * Phase 5 interactive agent playground and simulated multi-agent task workflow.
- * Persists tasks and agent runtime states in localStorage across page reloads.
+ * Interactive Agent Playground supporting secure server-side Gemini AI
+ * orchestration and explicit opt-in simulated demo mode.
  */
 export function WorkspaceSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [isInView, setIsInView] = useState<boolean>(false);
   const controller = useWorkspaceController();
 
-  // Keep only the visible WebGL canvas running for smooth integrated-GPU performance.
   useEffect(() => {
     const node = sectionRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
@@ -51,8 +49,19 @@ export function WorkspaceSection() {
     controller.activeTask.subtasks.length >= 3;
 
   const stageCaption = isTeamRunning
-    ? 'Simulated team running subtasks in parallel'
+    ? controller.activeTask?.executionMode === 'demo'
+      ? 'Simulated team running subtasks'
+      : 'Gemini specialist team running subtasks'
     : `${selectedDef?.name ?? 'Main Assistant'} — ${ACTIVITY_STATUS_LABELS[selectedRuntime.status]}`;
+
+  const healthLabel =
+    controller.backendStatus === 'ready'
+      ? `Live Gemini ready (${controller.backendHealth?.model ?? 'gemini-4-hydrogen'})`
+      : controller.backendStatus === 'checking'
+        ? 'Checking local API server...'
+        : controller.backendStatus === 'missing_key'
+          ? 'API key missing — add GEMINI_API_KEY in .env'
+          : 'API server offline — run npm run dev:server';
 
   return (
     <section
@@ -67,12 +76,64 @@ export function WorkspaceSection() {
             Interactive Agent Playground
           </h2>
           <p className="workspace-subtitle">
-            Select an agent, assign a task, or let Main Assistant propose a 3-agent team plan
-            and combine the finished demo results.
+            Delegate tasks to specialized Gemini agents through a secure server-side API layer,
+            or switch explicitly to Simulated demo mode without an API key.
           </p>
-          <p className="simulation-disclosure" role="note">
-            {SIMULATION_DISCLOSURE}
-          </p>
+
+          <div className="backend-status-bar" role="status" aria-live="polite">
+            <span
+              className={`status-pill ${
+                controller.backendStatus === 'ready'
+                  ? 'status-completed'
+                  : controller.backendStatus === 'checking'
+                    ? 'status-waiting'
+                    : 'status-assigned'
+              }`}
+            >
+              {healthLabel}
+            </span>
+
+            <div className="backend-bar-actions">
+              <div className="mode-toggle" role="group" aria-label="Execution mode">
+                <button
+                  type="button"
+                  className={`mode-btn${controller.executionMode === 'live' ? ' is-active' : ''}`}
+                  aria-pressed={controller.executionMode === 'live'}
+                  onClick={() => controller.setExecutionMode('live')}
+                >
+                  Live AI
+                </button>
+                <button
+                  type="button"
+                  className={`mode-btn${controller.executionMode === 'demo' ? ' is-active' : ''}`}
+                  aria-pressed={controller.executionMode === 'demo'}
+                  onClick={() => controller.setExecutionMode('demo')}
+                >
+                  Simulated demo
+                </button>
+              </div>
+              <button
+                type="button"
+                className="clear-history-btn"
+                onClick={controller.refreshHealth}
+              >
+                Check status
+              </button>
+            </div>
+          </div>
+
+          {controller.executionMode === 'live' &&
+          controller.backendStatus !== 'ready' &&
+          controller.backendStatus !== 'checking' &&
+          controller.backendMessage ? (
+            <p className="simulation-disclosure" role="note">
+              {controller.backendMessage}
+            </p>
+          ) : controller.executionMode === 'demo' ? (
+            <p className="simulation-disclosure" role="note">
+              Simulated demo mode active — runs locally in your browser with no external AI calls.
+            </p>
+          ) : null}
         </div>
 
         <div className="workspace-grid">
@@ -113,6 +174,7 @@ export function WorkspaceSection() {
 
           <div className="workspace-right-column">
             <TaskComposer
+              executionMode={controller.executionMode}
               selectedAgentId={controller.selectedAgentId}
               onSelectAgent={controller.selectAgent}
               onSubmitTask={controller.submitTask}
@@ -123,6 +185,8 @@ export function WorkspaceSection() {
               onReassignSubtask={controller.reassignSubtaskOwner}
               onApproveTeam={controller.approveAndRunTeam}
               onRunSolo={controller.runProposedSolo}
+              onCancelTask={controller.cancelTask}
+              onDecideAction={controller.decideExternalAction}
               onRetryTask={controller.retryTask}
             />
 

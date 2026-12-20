@@ -9,7 +9,7 @@ export interface TaskHistoryProps {
 }
 
 /**
- * Locally persisted task history list with quick switching and a clear button.
+ * Locally persisted task history list with Live AI vs Demo badges and clear action.
  */
 export function TaskHistory({
   tasks,
@@ -61,6 +61,7 @@ export function TaskHistory({
                     </span>
                   </span>
                   <span className="history-meta">
+                    <span>{task.executionMode === 'demo' ? 'Demo' : 'Live AI'}</span>
                     <span>{ownerName}</span>
                     {task.mode === 'multi' && task.subtasks.length > 0 ? (
                       <span>
